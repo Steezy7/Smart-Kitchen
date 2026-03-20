@@ -44,8 +44,9 @@ export default function Index() {
       const result = await generateRecipe(ingredients, cuisine, dietaryPrefs, servings);
       const isSaved = savedRecipes.some((r) => r.title === result.title);
       setRecipe({ ...result, saved: isSaved });
-    } catch {
-      // error handled by UI state
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to generate recipe";
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
