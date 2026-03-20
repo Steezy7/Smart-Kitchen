@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Heart, Utensils } from "lucide-react";
+import { toast } from "sonner";
 import { IngredientInput } from "@/components/IngredientInput";
 import { CuisineSelector } from "@/components/CuisineSelector";
 import { DietaryPrefs } from "@/components/DietaryPrefs";
@@ -43,8 +44,9 @@ export default function Index() {
       const result = await generateRecipe(ingredients, cuisine, dietaryPrefs, servings);
       const isSaved = savedRecipes.some((r) => r.title === result.title);
       setRecipe({ ...result, saved: isSaved });
-    } catch {
-      // error handled by UI state
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to generate recipe";
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }

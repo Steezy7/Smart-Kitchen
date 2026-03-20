@@ -251,43 +251,31 @@ function adjustForServings(recipe: Omit<Recipe, "id" | "servings" | "saved">, se
   });
 }
 
-export function generateRecipe(
+export async function generateRecipe(
   ingredients: string[],
   cuisine: Cuisine,
   dietaryPrefs: DietaryPref[],
   servings: number
 ): Promise<Recipe> {
-  return new Promise((resolve) => {
-    const delay = 1500 + Math.random() * 1500;
-    setTimeout(() => {
-      const pool = allRecipes[cuisine];
-      let best = pool[0];
-      let bestScore = -1;
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
-      for (const r of pool) {
-        const score = matchesIngredients(r, ingredients);
-        if (score > bestScore) {
-          bestScore = score;
-          best = r;
-        }
-      }
-
-      // If no match, pick random
-      if (bestScore === 0) {
-        best = pool[Math.floor(Math.random() * pool.length)];
-      }
-
-      const adjustedIngredients = adjustForServings(best, servings);
-
-      resolve({
-        ...best,
-        id: crypto.randomUUID(),
-        servings,
-        ingredients: adjustedIngredients,
-        saved: false,
-      });
-    }, delay);
+  const response = await fetch(`${supabaseUrl}/functions/v1/generate-recipe`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${supabaseKey}`,
+    },
+    body: JSON.stringify({ ingredients, cuisine, dietaryPrefs, servings }),
   });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Failed to generate recipe");
+  }
+
+  return data as Recipe;
 }
 
 export function getSuggestions(ingredients: string[], cuisine: Cuisine): string[] {
