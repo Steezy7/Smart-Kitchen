@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Heart, Utensils } from "lucide-react";
+import { toast } from "sonner";
 import { IngredientInput } from "@/components/IngredientInput";
 import { CuisineSelector } from "@/components/CuisineSelector";
 import { DietaryPrefs } from "@/components/DietaryPrefs";
