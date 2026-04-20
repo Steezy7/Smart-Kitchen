@@ -13,7 +13,12 @@ export interface Recipe {
 }
 
 export type Cuisine = "nigerian" | "continental" | "asian" | "fastfood";
-export type DietaryPref = "vegetarian" | "vegan" | "halal" | "low-carb" | "high-protein";
+export type DietaryPref =
+  | "vegetarian"
+  | "vegan"
+  | "halal"
+  | "low-carb"
+  | "high-protein";
 
 const nigerianRecipes: Omit<Recipe, "id" | "servings" | "saved">[] = [
   {
@@ -220,18 +225,30 @@ const allRecipes = {
   fastfood: fastFoodRecipes,
 };
 
-function matchesIngredients(recipe: Omit<Recipe, "id" | "servings" | "saved">, userIngredients: string[]): number {
+function matchesIngredients(
+  recipe: Omit<Recipe, "id" | "servings" | "saved">,
+  userIngredients: string[],
+): number {
   const lower = userIngredients.map((i) => i.toLowerCase());
   let matches = 0;
   for (const ing of recipe.ingredients) {
-    if (lower.some((u) => ing.name.toLowerCase().includes(u) || u.includes(ing.name.toLowerCase()))) {
+    if (
+      lower.some(
+        (u) =>
+          ing.name.toLowerCase().includes(u) ||
+          u.includes(ing.name.toLowerCase()),
+      )
+    ) {
       matches++;
     }
   }
   return matches;
 }
 
-function adjustForServings(recipe: Omit<Recipe, "id" | "servings" | "saved">, servings: number): Recipe["ingredients"] {
+function adjustForServings(
+  recipe: Omit<Recipe, "id" | "servings" | "saved">,
+  servings: number,
+): Recipe["ingredients"] {
   const baseServings = 2;
   const ratio = servings / baseServings;
   return recipe.ingredients.map((ing) => {
@@ -255,37 +272,96 @@ export async function generateRecipe(
   ingredients: string[],
   cuisine: Cuisine,
   dietaryPrefs: DietaryPref[],
-  servings: number
+  servings: number,
 ): Promise<Recipe> {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  // For now, use local recipe database as fallback
+  // TODO: Integrate with a different AI service or use the local recipes
 
-  const response = await fetch(`${supabaseUrl}/functions/v1/generate-recipe`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${supabaseKey}`,
-    },
-    body: JSON.stringify({ ingredients, cuisine, dietaryPrefs, servings }),
-  });
+  const recipes = allRecipes[cuisine];
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error || "Failed to generate recipe");
+  if (recipes.length === 0) {
+    throw new Error("No recipes available for this cuisine");
   }
 
-  return data as Recipe;
+  // Find best matching recipe based on ingredients
+  let bestRecipe = recipes[0];
+  let bestScore = 0;
+
+  for (const recipe of recipes) {
+    const score = matchesIngredients(recipe, ingredients);
+    if (score > bestScore) {
+      bestScore = score;
+      bestRecipe = recipe;
+    }
+  }
+
+  // If no ingredients match, just return the first recipe
+  if (bestScore === 0 && ingredients.length > 0) {
+    console.log("No matching ingredients found, using default recipe");
+  }
+
+  // Create the final recipe with ID and servings
+  const finalRecipe: Recipe = {
+    ...bestRecipe,
+    id: crypto.randomUUID(),
+    servings,
+    ingredients: adjustForServings(bestRecipe, servings),
+    saved: false,
+  };
+
+  return finalRecipe;
 }
 
-export function getSuggestions(ingredients: string[], cuisine: Cuisine): string[] {
+export function getSuggestions(
+  ingredients: string[],
+  cuisine: Cuisine,
+): string[] {
   const suggestions: Record<Cuisine, string[]> = {
-    nigerian: ["palm oil", "crayfish", "scotch bonnet pepper", "onion", "seasoning cubes", "garri", "yam", "plantain", "ugu leaves", "stockfish"],
-    continental: ["garlic", "butter", "parmesan", "heavy cream", "olive oil", "herbs", "mushrooms", "wine"],
-    asian: ["soy sauce", "ginger", "sesame oil", "rice vinegar", "chili flakes", "tofu", "noodles", "coconut milk"],
-    fastfood: ["cheese", "lettuce", "mayo", "ketchup", "pickles", "onion rings", "bacon"],
+    nigerian: [
+      "palm oil",
+      "crayfish",
+      "scotch bonnet pepper",
+      "onion",
+      "seasoning cubes",
+      "garri",
+      "yam",
+      "plantain",
+      "ugu leaves",
+      "stockfish",
+    ],
+    continental: [
+      "garlic",
+      "butter",
+      "parmesan",
+      "heavy cream",
+      "olive oil",
+      "herbs",
+      "mushrooms",
+      "wine",
+    ],
+    asian: [
+      "soy sauce",
+      "ginger",
+      "sesame oil",
+      "rice vinegar",
+      "chili flakes",
+      "tofu",
+      "noodles",
+      "coconut milk",
+    ],
+    fastfood: [
+      "cheese",
+      "lettuce",
+      "mayo",
+      "ketchup",
+      "pickles",
+      "onion rings",
+      "bacon",
+    ],
   };
 
   const lower = ingredients.map((i) => i.toLowerCase());
-  return suggestions[cuisine].filter((s) => !lower.some((i) => i.includes(s) || s.includes(i))).slice(0, 4);
+  return suggestions[cuisine]
+    .filter((s) => !lower.some((i) => i.includes(s) || s.includes(i)))
+    .slice(0, 4);
 }
